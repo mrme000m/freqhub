@@ -17,13 +17,19 @@
  */
 
 import { useState, useEffect, FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, CheckCircle2, XCircle, Loader2, Settings, User, Lock, Shield } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Eye, EyeOff, Loader2, Settings, User, Lock, Shield } from 'lucide-react';
+
 import { apiClient } from '../services/api/client.js';
-import { useAuth } from '../contexts/AuthContext.js';
+import { useAuth } from '../contexts/useAuth.js';
+import { Alert } from '../components/ui/Alert.js';
+import { Button } from '../components/ui/Button.js';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.js';
+import { Input } from '../components/ui/Input.js';
+import { PageHeader } from '../components/ui/PageHeader.js';
+import { Spinner } from '../components/ui/Spinner.js';
 
 export function Profile() {
-  const navigate = useNavigate();
   const { user, refreshUser } = useAuth();
   const [name, setName] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -107,353 +113,163 @@ export function Profile() {
 
   if (isLoadingProfile || !user) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>
-        <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', color: '#a0a0a0' }} />
+      <div className="flex items-center justify-center py-10">
+        <Spinner />
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: '600px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
-        <Settings size={24} color="#e0e0e0" />
-        <h1 style={{ color: '#e0e0e0', margin: 0 }}>My Profile</h1>
-      </div>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <PageHeader
+        title="My Profile"
+        description="Update your display name and password."
+        actions={<Settings className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+      />
 
-      {success && (
-        <div
-          style={{
-            padding: '1rem',
-            marginBottom: '1rem',
-            backgroundColor: '#1a4d1a',
-            border: '1px solid #2d7a2d',
-            borderRadius: '4px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            color: '#90ee90',
-          }}
-        >
-          <CheckCircle2 size={20} />
-          <span>{success}</span>
-        </div>
-      )}
-
-      {error && (
-        <div
-          style={{
-            padding: '1rem',
-            marginBottom: '1rem',
-            backgroundColor: '#4d1a1a',
-            border: '1px solid #7a2d2d',
-            borderRadius: '4px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            color: '#ee9090',
-          }}
-        >
-          <XCircle size={20} />
-          <span>{error}</span>
-        </div>
-      )}
+      {success ? <Alert title="Saved">{success}</Alert> : null}
+      {error ? (
+        <Alert variant="destructive" title="Profile update failed">
+          {error}
+        </Alert>
+      ) : null}
 
       <form onSubmit={handleSubmit}>
         {/* Display Name Section */}
-        <div
-          style={{
-            padding: '1.5rem',
-            marginBottom: '1.5rem',
-            backgroundColor: '#2a2a2a',
-            border: '1px solid #3a3a3a',
-            borderRadius: '8px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-            <User size={20} color="#e0e0e0" />
-            <h2 style={{ color: '#e0e0e0', margin: 0, fontSize: '1.125rem' }}>Display Name</h2>
-          </div>
-          <div>
-            <label
-              htmlFor="name"
-              style={{
-                display: 'block',
-                marginBottom: '0.5rem',
-                color: '#e0e0e0',
-                fontSize: '0.875rem',
-                fontWeight: '500',
-              }}
-            >
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <div className="flex items-center gap-2">
+              <User className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-base">Display name</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <label htmlFor="name" className="block text-sm font-medium">
               Name (optional)
             </label>
-            <input
+            <Input
               id="name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your display name"
               maxLength={100}
-              style={{
-                width: '100%',
-                padding: '0.75rem',
-                backgroundColor: '#1a1a1a',
-                border: '1px solid #3a3a3a',
-                borderRadius: '4px',
-                color: '#e0e0e0',
-                fontSize: '1rem',
-                boxSizing: 'border-box',
-              }}
             />
-            <div style={{ marginTop: '0.25rem', fontSize: '0.75rem', color: '#a0a0a0' }}>
-              This name will be displayed instead of your username
+            <div className="text-xs text-muted-foreground">
+              This name will be displayed instead of your username.
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
         {/* Password Section */}
-        <div
-          style={{
-            padding: '1.5rem',
-            marginBottom: '1.5rem',
-            backgroundColor: '#2a2a2a',
-            border: '1px solid #3a3a3a',
-            borderRadius: '8px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-            <Lock size={20} color="#e0e0e0" />
-            <h2 style={{ color: '#e0e0e0', margin: 0, fontSize: '1.125rem' }}>Change Password</h2>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div style={{ position: 'relative' }}>
-              <label
-                htmlFor="currentPassword"
-                style={{
-                  display: 'block',
-                  marginBottom: '0.5rem',
-                  color: '#e0e0e0',
-                  fontSize: '0.875rem',
-                  fontWeight: '500',
-                }}
-              >
-                Current Password
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <div className="flex items-center gap-2">
+              <Lock className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-base">Change password</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="relative">
+              <label htmlFor="currentPassword" className="block text-sm font-medium">
+                Current password
               </label>
-              <input
+              <Input
                 id="currentPassword"
                 type={showCurrentPassword ? 'text' : 'password'}
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  paddingRight: '2.5rem',
-                  backgroundColor: '#1a1a1a',
-                  border: '1px solid #3a3a3a',
-                  borderRadius: '4px',
-                  color: '#e0e0e0',
-                  fontSize: '1rem',
-                  boxSizing: 'border-box',
-                }}
+                className="pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '0.5rem',
-                  top: '2.25rem',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#a0a0a0',
-                }}
+                className="absolute right-2 top-9 rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
                 title={showCurrentPassword ? 'Hide password' : 'Show password'}
               >
                 {showCurrentPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
 
-            <div style={{ position: 'relative' }}>
-              <label
-                htmlFor="newPassword"
-                style={{
-                  display: 'block',
-                  marginBottom: '0.5rem',
-                  color: '#e0e0e0',
-                  fontSize: '0.875rem',
-                  fontWeight: '500',
-                }}
-              >
-                New Password
+            <div className="relative">
+              <label htmlFor="newPassword" className="block text-sm font-medium">
+                New password
               </label>
-              <input
+              <Input
                 id="newPassword"
                 type={showNewPassword ? 'text' : 'password'}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 minLength={8}
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  paddingRight: '2.5rem',
-                  backgroundColor: '#1a1a1a',
-                  border: '1px solid #3a3a3a',
-                  borderRadius: '4px',
-                  color: '#e0e0e0',
-                  fontSize: '1rem',
-                  boxSizing: 'border-box',
-                }}
+                className="pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowNewPassword(!showNewPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '0.5rem',
-                  top: '2.25rem',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#a0a0a0',
-                }}
+                className="absolute right-2 top-9 rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
                 title={showNewPassword ? 'Hide password' : 'Show password'}
               >
                 {showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
-              <div style={{ marginTop: '0.25rem', fontSize: '0.75rem', color: '#a0a0a0' }}>
+              <div className="text-xs text-muted-foreground">
                 Must be at least 8 characters long (leave empty to keep current password)
               </div>
             </div>
 
-            <div style={{ position: 'relative' }}>
-              <label
-                htmlFor="confirmPassword"
-                style={{
-                  display: 'block',
-                  marginBottom: '0.5rem',
-                  color: '#e0e0e0',
-                  fontSize: '0.875rem',
-                  fontWeight: '500',
-                }}
-              >
-                Confirm New Password
+            <div className="relative">
+              <label htmlFor="confirmPassword" className="block text-sm font-medium">
+                Confirm new password
               </label>
-              <input
+              <Input
                 id="confirmPassword"
                 type={showConfirmPassword ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 minLength={8}
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  paddingRight: '2.5rem',
-                  backgroundColor: '#1a1a1a',
-                  border: '1px solid #3a3a3a',
-                  borderRadius: '4px',
-                  color: '#e0e0e0',
-                  fontSize: '1rem',
-                  boxSizing: 'border-box',
-                }}
+                className="pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '0.5rem',
-                  top: '2.25rem',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#a0a0a0',
-                }}
+                className="absolute right-2 top-9 rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'}
                 title={showConfirmPassword ? 'Hide password' : 'Show password'}
               >
                 {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
         {/* 2FA Section (Placeholder) */}
-        <div
-          style={{
-            padding: '1.5rem',
-            marginBottom: '1.5rem',
-            backgroundColor: '#2a2a2a',
-            border: '1px solid #3a3a3a',
-            borderRadius: '8px',
-            opacity: 0.6,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-            <Shield size={20} color="#a0a0a0" />
-            <h2 style={{ color: '#a0a0a0', margin: 0, fontSize: '1.125rem' }}>Two-Factor Authentication</h2>
-          </div>
-          <div style={{ color: '#a0a0a0', fontSize: '0.875rem' }}>
-            2FA will be available in a future update
-          </div>
-        </div>
+        <Card className="opacity-60">
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <div className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-base">Two-factor authentication</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            2FA will be available in a future update.
+          </CardContent>
+        </Card>
 
         {/* Submit Button */}
-        <div style={{ display: 'flex', gap: '1rem' }}>
-          <button
+        <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+          <Button
             type="submit"
             disabled={loading}
-            style={{
-              flex: 1,
-              padding: '0.75rem 1.5rem',
-              backgroundColor: loading ? '#555' : '#2563eb',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              fontSize: '1rem',
-              fontWeight: '500',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem',
-            }}
+            leftIcon={loading ? <Loader2 className="h-4 w-4 animate-spin" /> : undefined}
           >
-            {loading ? (
-              <>
-                <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
-                Saving...
-              </>
-            ) : (
-              'Save Changes'
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard')}
-            disabled={loading}
-            style={{
-              padding: '0.75rem 1.5rem',
-              backgroundColor: '#3a3a3a',
-              color: '#e0e0e0',
-              border: '1px solid #4a4a4a',
-              borderRadius: '4px',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              fontSize: '1rem',
-            }}
-          >
-            Cancel
-          </button>
+            {loading ? 'Saving…' : 'Save changes'}
+          </Button>
+          <Link to="/dashboard" aria-label="Cancel and return to dashboard">
+            <Button type="button" variant="secondary" disabled={loading}>
+              Cancel
+            </Button>
+          </Link>
         </div>
       </form>
     </div>

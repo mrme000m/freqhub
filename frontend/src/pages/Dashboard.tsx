@@ -24,8 +24,13 @@ import { appLogger } from '../utils/logger.js';
 import { Link } from 'react-router-dom';
 import { Bot, Activity, CheckCircle2, XCircle, Loader2, Calendar, Play, Square, Pause, RefreshCw, Settings } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
+import { Alert } from '../components/ui/Alert.js';
+import { Button } from '../components/ui/Button.js';
+import { EmptyState } from '../components/ui/EmptyState.js';
+import { PageHeader } from '../components/ui/PageHeader.js';
+import { Spinner } from '../components/ui/Spinner.js';
 import { SparklineChart } from '../components/SparklineChart';
-import { useAuth } from '../contexts/AuthContext.js';
+import { useAuth } from '../contexts/useAuth.js';
 
 type TimePeriod = '24h' | '7d' | '30d' | 'all';
 type TradingMode = 'live' | 'dry_run';
@@ -52,6 +57,7 @@ interface BotStatus {
 
 export function Dashboard() {
   const { user } = useAuth();
+  // const { toast } = useToast(); // Removed unused variable
   const { bots, isLoading, error, fetchBots } = useBotStore();
   const [botStatuses, setBotStatuses] = useState<BotStatus[]>([]);
   const [isLoadingStatus, setIsLoadingStatus] = useState(false);
@@ -195,8 +201,8 @@ export function Dashboard() {
 
           // Extract open trades details for display
           const openTradesDetails = tradesArray
-            .filter((t: any) => t.is_open !== false) // Filter only open trades
-            .map((t: any) => ({
+            .filter((t: { is_open?: boolean }) => t.is_open !== false) // Filter only open trades
+            .map((t: { pair?: string; open_date?: string; amount?: number }) => ({
               pair: t.pair || 'Unknown',
               open_date: t.open_date || 'Unknown',
               amount: t.amount || 0,
@@ -239,7 +245,7 @@ export function Dashboard() {
                 return [...prev, status];
               }
             });
-          } catch (err) {
+          } catch {
             // Individual failures are already handled in the promise
           }
         });
@@ -535,7 +541,7 @@ export function Dashboard() {
     return () => {
       unsubscribe();
     };
-  }, []);
+  }, [loadBotStatuses]);
 
   // Helper function to normalize bot state (Freqtrade returns lowercase, but we compare uppercase)
   const normalizeState = (state?: string): string | undefined => {
@@ -597,128 +603,135 @@ export function Dashboard() {
     }, 0);
   }, [botStatuses]);
   
-  const profitPeriodLabel = useMemo(() => {
-    return profitTimePeriod === '24h' 
-      ? 'Last 24 hours' 
-      : profitTimePeriod === '7d' 
-      ? 'Last 7 days' 
-      : profitTimePeriod === '30d' 
-      ? 'Last 30 days' 
-      : 'All time';
-  }, [profitTimePeriod]);
+  // Removed unused profitPeriodLabel calculation
 
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background dark flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading dashboard...</p>
-        </div>
+        <Spinner />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen bg-background dark flex items-center justify-center">
-        <Card className="border-destructive">
-          <CardHeader>
-            <CardTitle className="text-destructive">Error</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-destructive">{error}</p>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen bg-background dark flex items-center justify-center p-4">
+        <div className="w-full max-w-lg">
+          <Alert variant="destructive" title="Failed to load dashboard">
+            {error}
+          </Alert>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-background dark">
-      <div className="container mx-auto px-6 py-8">
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground mb-2">Dashboard</h1>
-            <p className="text-muted-foreground">Overview of all your trading bots</p>
-          </div>
-          <button
-            onClick={handleRefresh}
-            disabled={isLoadingStatus}
-            className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            title="Refresh all bot data"
-          >
-            <RefreshCw className={`h-4 w-4 ${isLoadingStatus ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+      <div className="container mx-auto px-6 py-8 animate-fade-in">
+        <div className="mb-8">
+          <PageHeader
+            title="Dashboard"
+            description={
+              <div className="flex items-center gap-2 mt-1">
+                <span>Overview of all your trading bots</span>
+                {isLoadingStatus && (
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground animate-pulse-slow">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Updating...
+                  </span>
+                )}
+              </div>
+            }
+            actions={
+              <>
+                <Link to="/bots">
+                  <Button variant="secondary">Manage bots</Button>
+                </Link>
+                <Button onClick={handleRefresh} disabled={isLoadingStatus} title="Refresh all bot data">
+                  <RefreshCw className={`h-4 w-4 ${isLoadingStatus ? 'animate-spin' : ''}`} />
+                  Refresh
+                </Button>
+              </>
+            }
+          />
         </div>
 
         {/* Summary Cards */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
-          <Card>
+          <Card className="border-l-4 border-l-primary hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Bots</CardTitle>
-              <Bot className="h-4 w-4 text-muted-foreground" />
+              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                <Bot className="h-4 w-4 text-primary" />
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{bots.length}</div>
-              <p className="text-xs text-muted-foreground mt-1">
+              <div className="text-3xl font-bold">{bots.length}</div>
+              <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span>
                 {enabledBots.length} enabled
               </p>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-l-4 border-l-green-500 hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Enabled Bots</CardTitle>
-              <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+              <div className="h-8 w-8 rounded-full bg-green-500/10 flex items-center justify-center">
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{enabledBots.length}</div>
-              <p className="text-xs text-muted-foreground mt-1">
+              <div className="text-3xl font-bold text-green-500">{enabledBots.length}</div>
+              <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-red-500"></span>
                 {bots.length - enabledBots.length} disabled
               </p>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-l-4 border-l-blue-500 hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Trades</CardTitle>
-              <Activity className="h-4 w-4 text-muted-foreground" />
+              <div className="h-8 w-8 rounded-full bg-blue-500/10 flex items-center justify-center">
+                <Activity className="h-4 w-4 text-blue-500" />
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{totalTrades}</div>
+              <div className="text-3xl font-bold text-blue-500">{totalTrades}</div>
               <p className="text-xs text-muted-foreground mt-1">
                 Across all bots
               </p>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-l-4 border-l-orange-500 hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Profit</CardTitle>
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-                <select
-                  value={profitTimePeriod}
-                  onChange={(e) => setProfitTimePeriod(e.target.value as TimePeriod)}
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-xs bg-background border border-border rounded px-2 py-1 hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="24h">24h</option>
-                  <option value="7d">7d</option>
-                  <option value="30d">30d</option>
-                  <option value="all">All</option>
-                </select>
+              <div className="h-8 w-8 rounded-full bg-orange-500/10 flex items-center justify-center">
+                <Calendar className="h-4 w-4 text-orange-500" />
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">${totalProfit.toFixed(2)}</div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {profitPeriodLabel}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Closed profit
-              </p>
+              <div className={`text-3xl font-bold ${totalProfit >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                {totalProfit >= 0 ? '+' : ''}${totalProfit.toFixed(2)}
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <select
+                  id="profit-period"
+                  value={profitTimePeriod}
+                  onChange={(e) => setProfitTimePeriod(e.target.value as TimePeriod)}
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-xs bg-muted/50 border border-border rounded px-2 py-1 hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Profit time period"
+                >
+                  <option value="24h">Last 24h</option>
+                  <option value="7d">Last 7d</option>
+                  <option value="30d">Last 30d</option>
+                  <option value="all">All time</option>
+                </select>
+                <span className="text-xs text-muted-foreground">Closed P&L</span>
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -733,42 +746,40 @@ export function Dashboard() {
               </div>
             </div>
             {/* Tabs */}
-            <div className="flex gap-2 mt-4 border-b border-border">
-              <button
+            <div className="flex gap-2 mt-4 border-b border-border pb-2">
+              <Button
+                variant={activeTab === 'live' ? 'secondary' : 'ghost'}
+                size="sm"
                 onClick={() => setActiveTab('live')}
-                className={`px-4 py-2 font-medium text-sm transition-colors border-b-2 ${
-                  activeTab === 'live'
-                    ? 'border-green-500 text-green-500'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
+                aria-pressed={activeTab === 'live'}
               >
                 💰 Live Trading
-              </button>
-              <button
+              </Button>
+              <Button
+                variant={activeTab === 'dry_run' ? 'secondary' : 'ghost'}
+                size="sm"
                 onClick={() => setActiveTab('dry_run')}
-                className={`px-4 py-2 font-medium text-sm transition-colors border-b-2 ${
-                  activeTab === 'dry_run'
-                    ? 'border-yellow-500 text-yellow-500'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
+                aria-pressed={activeTab === 'dry_run'}
               >
                 🔶 Dry Run
-              </button>
+              </Button>
             </div>
           </CardHeader>
           <CardContent>
             {isLoadingStatus ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-primary mr-2" />
-                <span className="text-muted-foreground">Loading statuses...</span>
+              <div className="flex items-center justify-center py-10">
+                <Spinner />
               </div>
             ) : filteredBots.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <p>No {activeTab === 'live' ? 'live trading' : 'dry run'} bots found.</p>
-                <Link to="/bots" className="text-primary hover:underline mt-2 inline-block">
-                  Manage bots
-                </Link>
-              </div>
+              <EmptyState
+                title={`No ${activeTab === 'live' ? 'live trading' : 'dry run'} bots`}
+                description="Enable a bot or add a new one to see it here."
+                action={
+                  <Link to="/bots">
+                    <Button variant="secondary">Manage bots</Button>
+                  </Link>
+                }
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse">
@@ -901,44 +912,67 @@ export function Dashboard() {
                           </td>
                           <td className="py-3 px-4">
                             <div className="flex items-center justify-end gap-1">
-                              <button
+                              <Button
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => handleBotAction(bot.id, 'start')}
-                                disabled={!!actionLoading[bot.id] || !status?.isOnline || normalizeState(status?.status?.state) === 'RUNNING'}
-                                className="p-1.5 text-green-500 hover:bg-green-500/20 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled={
+                                  !!actionLoading[bot.id] ||
+                                  !status?.isOnline ||
+                                  normalizeState(status?.status?.state) === 'RUNNING'
+                                }
+                                aria-label="Start bot"
                                 title="Start bot"
-                              >
-                                {actionLoading[bot.id] === 'start' ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <Play className="h-3 w-3" />
-                                )}
-                              </button>
-                              <button
+                                leftIcon={
+                                  actionLoading[bot.id] === 'start' ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Play className="h-3.5 w-3.5" />
+                                  )
+                                }
+                              />
+                              <Button
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => handleBotAction(bot.id, 'stop')}
-                                disabled={!!actionLoading[bot.id] || !status?.isOnline || normalizeState(status?.status?.state) === 'STOPPED'}
-                                className="p-1.5 text-red-500 hover:bg-red-500/20 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled={
+                                  !!actionLoading[bot.id] ||
+                                  !status?.isOnline ||
+                                  normalizeState(status?.status?.state) === 'STOPPED'
+                                }
+                                aria-label="Stop bot"
                                 title="Stop bot"
-                              >
-                                {actionLoading[bot.id] === 'stop' ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <Square className="h-3 w-3" />
-                                )}
-                              </button>
-                              <button
+                                leftIcon={
+                                  actionLoading[bot.id] === 'stop' ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Square className="h-3.5 w-3.5" />
+                                  )
+                                }
+                              />
+                              <Button
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => handleBotAction(bot.id, 'pause')}
-                                disabled={!!actionLoading[bot.id] || !status?.isOnline || normalizeState(status?.status?.state) !== 'RUNNING'}
-                                className="p-1.5 text-yellow-500 hover:bg-yellow-500/20 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled={
+                                  !!actionLoading[bot.id] ||
+                                  !status?.isOnline ||
+                                  normalizeState(status?.status?.state) !== 'RUNNING'
+                                }
+                                aria-label="Pause bot"
                                 title="Pause bot"
-                              >
-                                {actionLoading[bot.id] === 'pause' ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <Pause className="h-3 w-3" />
-                                )}
-                              </button>
+                                leftIcon={
+                                  actionLoading[bot.id] === 'pause' ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Pause className="h-3.5 w-3.5" />
+                                  )
+                                }
+                              />
                               {user?.role !== 'auditor' && currentRunmode && (
-                                <button
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
                                   onClick={() =>
                                     handleRunmodeChange(
                                       bot.id,
@@ -946,8 +980,14 @@ export function Dashboard() {
                                       currentRunmode === 'dry_run' ? 'live' : 'dry_run'
                                     )
                                   }
-                                  disabled={!!actionLoading[bot.id] || !status?.isOnline || !bot.configPath?.trim()}
-                                  className="p-1.5 text-blue-500 hover:bg-blue-500/20 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                  disabled={
+                                    !!actionLoading[bot.id] ||
+                                    !status?.isOnline ||
+                                    !bot.configPath?.trim()
+                                  }
+                                  aria-label={
+                                    currentRunmode === 'dry_run' ? 'Switch bot to live mode' : 'Switch bot to dry run mode'
+                                  }
                                   title={
                                     !bot.configPath?.trim()
                                       ? 'Set Config Path to enable runmode changes'
@@ -955,20 +995,23 @@ export function Dashboard() {
                                         ? 'Move to Live'
                                         : 'Move to Dry Run'
                                   }
-                                >
-                                  {actionLoading[bot.id] === 'runmode' ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <RefreshCw className="h-3 w-3" />
-                                  )}
-                                </button>
+                                  leftIcon={
+                                    actionLoading[bot.id] === 'runmode' ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <RefreshCw className="h-3.5 w-3.5" />
+                                    )
+                                  }
+                                />
                               )}
-                              <Link
-                                to={`/bots/${bot.id}`}
-                                className="p-1.5 text-muted-foreground hover:bg-muted rounded transition-colors"
-                                title="View details"
-                              >
-                                <Settings className="h-3 w-3" />
+                              <Link to={`/bots/${bot.id}`} title="View details" aria-label="View bot details">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label="View details"
+                                  title="View details"
+                                  leftIcon={<Settings className="h-3.5 w-3.5" />}
+                                />
                               </Link>
                             </div>
                           </td>

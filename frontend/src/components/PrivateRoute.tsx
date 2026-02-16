@@ -18,7 +18,7 @@
 
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext.js';
+import { useAuth } from '../contexts/useAuth.js';
 
 interface PrivateRouteProps {
   children: React.ReactNode;
@@ -30,14 +30,17 @@ export function PrivateRoute({ children, requiredRole }: PrivateRouteProps) {
 
   if (isLoading) {
     return (
-      <div style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        minHeight: '100vh',
-        color: 'hsl(var(--foreground))',
-      }}>
-        Loading...
+      <div className="min-h-dvh bg-background text-foreground">
+        <div className="mx-auto flex min-h-dvh max-w-7xl items-center justify-center px-4">
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <div
+              className="h-5 w-5 animate-spin rounded-full border-2 border-muted-foreground/40 border-t-muted-foreground"
+              role="status"
+              aria-label="Loading"
+            />
+            Loading…
+          </div>
+        </div>
       </div>
     );
   }

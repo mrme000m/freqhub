@@ -16,30 +16,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../services/api/client.js';
 import { appLogger } from '../utils/logger.js';
 
-export interface User {
-  id: string;
-  username: string;
-  name: string | null; // Display name (optional)
-  email: string;
-  role: 'superadmin' | 'auditor' | 'user';
-  mustChangePassword: boolean;
-}
-
-interface AuthContextType {
-  user: User | null;
-  token: string | null;
-  isLoading: boolean;
-  isAuthenticated: boolean;
-  login: (username: string, password: string) => Promise<void>;
-  logout: () => void;
-  refreshUser: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import type { User } from '../types/auth.js';
+import { AuthContext, type AuthContextType } from './AuthContextContext.js';
 
 const TOKEN_KEY = 'auth_token';
 
@@ -127,7 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       });
       setUser(response.data);
-    } catch (error) {
+    } catch {
       // Token invalid, logout
       logout();
     }
@@ -144,13 +126,5 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
 }
 

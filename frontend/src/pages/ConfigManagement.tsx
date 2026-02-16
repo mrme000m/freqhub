@@ -31,7 +31,13 @@ import { configServiceApi, type BotConfig, type ConfigVersion, type ConfigDiff, 
 import { configAgentApi } from '../services/api/configAgent.js';
 import { proxyApi } from '../services/api/endpoints.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.js';
-import { useAuth } from '../contexts/AuthContext.js';
+import { Alert } from '../components/ui/Alert.js';
+import { Button } from '../components/ui/Button.js';
+import { EmptyState } from '../components/ui/EmptyState.js';
+import { Input } from '../components/ui/Input.js';
+import { PageHeader } from '../components/ui/PageHeader.js';
+import { Spinner } from '../components/ui/Spinner.js';
+import { useAuth } from '../contexts/useAuth.js';
 
 // Monaco Editor - lazy loaded
 import Editor from '@monaco-editor/react';
@@ -99,7 +105,11 @@ export function ConfigManagement() {
       setPendingBotId(filteredBots[0].id);
     }
   }, [botSearch, filteredBots]);
-  const setupClipboardShortcuts = (editor: any, monaco: any) => {
+  // Monaco types (via @monaco-editor/react peer deps)
+  type MonacoLike = typeof import('monaco-editor');
+  type StandaloneEditor = import('monaco-editor').editor.IStandaloneCodeEditor;
+
+  const setupClipboardShortcuts = (editor: StandaloneEditor, monaco: MonacoLike) => {
     const writeClipboardText = async (text: string) => {
       if (!text) return;
       try {
@@ -281,23 +291,26 @@ export function ConfigManagement() {
   }, [isBotRunning, navigate, selectedBotId, stopBot]);
 
   // Handle bot selection
-  const handleBotSelect = (botId: string) => {
-    setSelectedBotId(botId);
-    setSelectedVersion(null);
-    setShowVersions(false);
-    setShowDiff(false);
-    const selectedBot = bots.find((bot) => bot.id === botId);
-    setAgentUrl(selectedBot?.agentUrl || '');
-    setLocalConfig(null);
-    if (!isLocalMode) {
-      loadBotConfig(botId);
-    } else {
-      setEditorContent('');
-      setOriginalContent('');
-      setVersions([]);
-      setDiffs([]);
-    }
-  };
+  const handleBotSelect = useCallback(
+    (botId: string) => {
+      setSelectedBotId(botId);
+      setSelectedVersion(null);
+      setShowVersions(false);
+      setShowDiff(false);
+      const selectedBot = bots.find((bot) => bot.id === botId);
+      setAgentUrl(selectedBot?.agentUrl || '');
+      setLocalConfig(null);
+      if (!isLocalMode) {
+        loadBotConfig(botId);
+      } else {
+        setEditorContent('');
+        setOriginalContent('');
+        setVersions([]);
+        setDiffs([]);
+      }
+    },
+    [bots, isLocalMode, loadBotConfig],
+  );
 
   useEffect(() => {
     if (!botSearch.trim()) return;
@@ -307,7 +320,7 @@ export function ConfigManagement() {
     if (lastAutoLoadedRef.current === onlyBot.id) return;
     lastAutoLoadedRef.current = onlyBot.id;
     handleBotSelect(onlyBot.id);
-  }, [botSearch, filteredBots, selectedBotId]);
+  }, [botSearch, filteredBots, handleBotSelect, selectedBotId]);
 
   // Check if content has changed
   const hasChanges = editorContent !== originalContent;
@@ -595,18 +608,12 @@ export function ConfigManagement() {
   }, [bots, isLocalMode, loadBotConfig, loadBotState, selectedBotId]);
 
   return (
-    <div className="min-h-screen bg-background dark">
-      <div className="container mx-auto px-6 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-            <FileJson className="h-8 w-8" />
-            Config Management
-          </h1>
-          <p className="text-muted-foreground mt-2">
-            Manage Freqtrade bot configurations with version control
-          </p>
-        </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Config Management"
+        description="Manage Freqtrade bot configurations with version control"
+        actions={<FileJson className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+      />
 
         <div className="grid grid-cols-12 gap-6">
           {/* Bot Selector */}
@@ -619,18 +626,23 @@ export function ConfigManagement() {
               <CardContent>
                 <div className="space-y-3">
                   <div>
-                    <label className="text-sm text-muted-foreground">Select bot</label>
-                    <input
+                    <label htmlFor="bot-select" className="text-sm text-muted-foreground">
+                      Select bot
+                    </label>
+                    <Input
                       type="text"
                       value={botSearch}
                       onChange={(e) => setBotSearch(e.target.value)}
                       placeholder="Search by name or ID..."
-                      className="w-full mt-1 px-3 py-2 bg-background border border-border rounded-lg text-sm"
+                      aria-label="Search bots"
+                      className="mt-1"
                     />
                     <select
+                      id="bot-select"
                       value={pendingBotId}
                       onChange={(e) => setPendingBotId(e.target.value)}
-                      className="w-full mt-2 px-3 py-2 bg-background border border-border rounded-lg text-sm"
+                      className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label="Choose a bot"
                     >
                       <option value="">Choose a bot...</option>
                       {filteredBots.map((bot) => (
@@ -643,15 +655,15 @@ export function ConfigManagement() {
                       {filteredBots.length} of {bots.length}
                     </div>
                   </div>
-                  <button
+                  <Button
                     onClick={() => pendingBotId && handleBotSelect(pendingBotId)}
                     disabled={!pendingBotId}
-                    className="w-full px-3 py-2 bg-primary text-primary-foreground rounded-lg text-sm hover:bg-primary/90 disabled:opacity-50"
+                    className="w-full"
                   >
-                    Ok
-                  </button>
+                    Open config
+                  </Button>
                   {bots.length === 0 && (
-                    <p className="text-muted-foreground text-sm">No bots found</p>
+                    <EmptyState title="No bots" description="Add a bot first to manage its configuration." />
                   )}
                 </div>
               </CardContent>
@@ -671,26 +683,22 @@ export function ConfigManagement() {
                   <div className="flex flex-col gap-1 text-xs">
                     <div className="flex items-center gap-2">
                       <span className="text-muted-foreground">Mode:</span>
-                      <button
+                      <Button
+                        size="sm"
+                        variant={isLocalMode ? 'primary' : 'secondary'}
                         onClick={() => setConfigMode('local')}
-                        className={`px-2 py-1 rounded ${
-                          isLocalMode
-                            ? 'bg-blue-500 text-white'
-                            : 'bg-muted text-muted-foreground'
-                        }`}
+                        aria-pressed={isLocalMode}
                       >
                         Local (Agent)
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={!isLocalMode ? 'primary' : 'secondary'}
                         onClick={() => setConfigMode('service')}
-                        className={`px-2 py-1 rounded ${
-                          !isLocalMode
-                            ? 'bg-green-500 text-white'
-                            : 'bg-muted text-muted-foreground'
-                        }`}
+                        aria-pressed={!isLocalMode}
                       >
                         Config Service
-                      </button>
+                      </Button>
                     </div>
                     <span className="text-muted-foreground">
                       Local edits the bot config directly (no drafts/versioning). Config Service stores drafts/versions in Mongo and then pushes to the bot.
@@ -698,12 +706,13 @@ export function ConfigManagement() {
                   </div>
                     <div>
                       <label className="text-sm text-muted-foreground">Agent URL</label>
-                      <input
+                      <Input
                         type="text"
                         value={agentUrl}
                         placeholder="http://agent:3010"
-                        className="w-full mt-1 px-3 py-2 bg-background border border-border rounded-lg text-sm"
+                        className="mt-1"
                         disabled
+                        aria-label="Agent URL"
                       />
                       {selectedBotId && (
                         <div className="mt-2 text-xs text-muted-foreground">
@@ -712,12 +721,9 @@ export function ConfigManagement() {
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <button
-                        onClick={checkAgentStatus}
-                        className="text-xs text-muted-foreground hover:text-foreground"
-                      >
-                        Check Status
-                      </button>
+                      <Button variant="ghost" size="sm" onClick={checkAgentStatus}>
+                        Check status
+                      </Button>
                       {agentStatus === 'online' && (
                         <span className="flex items-center gap-1 text-xs text-green-500">
                           <CheckCircle2 className="h-3 w-3" /> Online
@@ -735,22 +741,34 @@ export function ConfigManagement() {
                       </div>
                     )}
                     <div className="flex gap-2">
-                      <button
+                      <Button
                         onClick={handlePull}
                         disabled={isPulling || !agentUrl || isReadOnly || hasAgentUrlConflict}
-                        className="flex-1 flex items-center justify-center gap-1 px-3 py-2 bg-blue-500 text-white rounded-lg text-sm hover:bg-blue-600 disabled:opacity-50"
+                        className="flex-1"
+                        leftIcon={
+                          isPulling ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Download className="h-4 w-4" />
+                          )
+                        }
                       >
-                        {isPulling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                      {isLocalMode ? 'Pull (Local)' : 'Pull'}
-                      </button>
-                      <button
+                        {isLocalMode ? 'Pull (Local)' : 'Pull'}
+                      </Button>
+                      <Button
                         onClick={handlePush}
                         disabled={isPushing || !agentUrl || isReadOnly || !hasEditorContent || hasAgentUrlConflict}
-                        className="flex-1 flex items-center justify-center gap-1 px-3 py-2 bg-green-500 text-white rounded-lg text-sm hover:bg-green-600 disabled:opacity-50"
+                        className="flex-1"
+                        leftIcon={
+                          isPushing ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Upload className="h-4 w-4" />
+                          )
+                        }
                       >
-                        {isPushing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                      {isLocalMode ? 'Push (Local)' : 'Push'}
-                      </button>
+                        {isLocalMode ? 'Push (Local)' : 'Push'}
+                      </Button>
                     </div>
                     {!hasEditorContent && (
                       <span className="text-xs text-muted-foreground">
@@ -803,59 +821,61 @@ export function ConfigManagement() {
                       </CardDescription>
                     </div>
                     <div className="flex items-center gap-2">
-                      <button
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={handleToggleRunmode}
                         disabled={isSaving || isReadOnly || !activeConfig}
-                        className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
-                          activeConfig?.currentConfig.dry_run
-                            ? 'bg-green-500/20 text-green-500 hover:bg-green-500/30'
-                            : 'bg-yellow-500/20 text-yellow-500 hover:bg-yellow-500/30'
-                        } disabled:opacity-50`}
+                        title={activeConfig?.currentConfig.dry_run ? 'Switch to live mode' : 'Switch to dry run mode'}
                       >
                         {activeConfig?.currentConfig.dry_run ? 'Go Live' : 'Go Dry'}
-                      </button>
+                      </Button>
                       {!isLocalMode && (
-                        <button
-                        onClick={() => setShowVersions(!showVersions)}
-                        className="p-2 hover:bg-muted rounded-lg"
-                        title="Version History"
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setShowVersions(!showVersions)}
+                          aria-label="Toggle version history"
+                          title="Version history"
                         >
                           <History className="h-4 w-4" />
-                        </button>
+                        </Button>
                       )}
                       {!isLocalMode && (
-                        <button
-                        onClick={() => setShowDiff(!showDiff)}
-                        className="p-2 hover:bg-muted rounded-lg"
-                        title="Show Diff"
-                        disabled={diffs.length === 0}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setShowDiff(!showDiff)}
+                          disabled={diffs.length === 0}
+                          aria-label="Toggle diff"
+                          title={diffs.length === 0 ? 'No pending changes' : 'Show diff'}
                         >
                           <GitCompare className="h-4 w-4" />
-                        </button>
+                        </Button>
                       )}
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={handleRefreshConfig}
-                        className="p-2 hover:bg-muted rounded-lg"
+                        aria-label="Refresh config"
                         title="Refresh"
                       >
                         <RefreshCw className="h-4 w-4" />
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent>
                   {/* Messages */}
                   {error && (
-                    <div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive text-sm flex items-center gap-2">
-                      <XCircle className="h-4 w-4" />
+                    <Alert variant="destructive" title="Action failed" className="mb-4">
                       {error}
-                    </div>
+                    </Alert>
                   )}
                   {success && (
-                    <div className="mb-4 p-3 bg-green-500/10 border border-green-500/20 rounded-lg text-green-500 text-sm flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4" />
+                    <Alert title="Success" className="mb-4">
                       {success}
-                    </div>
+                    </Alert>
                   )}
 
                   {/* Diff Panel */}
@@ -883,20 +903,22 @@ export function ConfigManagement() {
                         ))}
                       </div>
                       <div className="flex gap-2 mt-3">
-                        <button
+                        <Button
+                          size="sm"
+                          variant="secondary"
                           onClick={handleApplyDraft}
                           disabled={isSaving || isReadOnly}
-                          className="px-3 py-1.5 bg-green-500 text-white rounded text-sm hover:bg-green-600 disabled:opacity-50"
                         >
-                          Apply Changes
-                        </button>
-                        <button
+                          Apply changes
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
                           onClick={handleDiscardDraft}
                           disabled={isSaving || isReadOnly}
-                          className="px-3 py-1.5 bg-red-500 text-white rounded text-sm hover:bg-red-600 disabled:opacity-50"
                         >
                           Discard
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -923,20 +945,22 @@ export function ConfigManagement() {
                               )}
                             </div>
                             <div className="flex gap-1">
-                              <button
+                              <Button
+                                size="sm"
+                                variant="secondary"
                                 onClick={() => handleLoadVersion(ver.version)}
-                                className="px-2 py-1 text-xs bg-blue-500/20 text-blue-500 rounded hover:bg-blue-500/30"
                               >
                                 View
-                              </button>
+                              </Button>
                               {ver.version !== botConfig?.currentVersion && (
-                                <button
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
                                   onClick={() => handleRollback(ver.version)}
                                   disabled={isReadOnly}
-                                  className="px-2 py-1 text-xs bg-yellow-500/20 text-yellow-500 rounded hover:bg-yellow-500/30 disabled:opacity-50"
                                 >
                                   Rollback
-                                </button>
+                                </Button>
                               )}
                             </div>
                           </div>
@@ -948,7 +972,7 @@ export function ConfigManagement() {
                   {/* Monaco Editor */}
                   {isLoading ? (
                     <div className="h-[500px] flex items-center justify-center">
-                      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                      <Spinner />
                     </div>
                   ) : activeConfig ? (
                     <div className="border border-border rounded-lg overflow-hidden">
@@ -979,29 +1003,32 @@ export function ConfigManagement() {
                       <p>No config found for this bot.</p>
                       {isBotRunning ? (
                         <div className="flex items-center gap-4 mt-2 text-sm">
-                          <button
+                          <Button
+                            variant="destructive"
+                            size="sm"
                             onClick={stopBot}
                             disabled={isStoppingBot || isCheckingBotState}
-                            className="text-red-500 hover:underline disabled:opacity-60"
                           >
                             Stop this bot
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={handleEditBot}
                             disabled={isStoppingBot || isCheckingBotState}
-                            className="text-primary hover:underline disabled:opacity-60"
                           >
                             Edit this bot
-                          </button>
+                          </Button>
                         </div>
                       ) : (
-                        <button
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={handleEditBot}
                           disabled={isStoppingBot || isCheckingBotState}
-                          className="text-primary hover:underline mt-2 text-sm disabled:opacity-60"
                         >
                           Edit this bot
-                        </button>
+                        </Button>
                       )}
                       <p className="text-sm mt-2">Use Pull to import config from the bot</p>
                     </div>
@@ -1010,43 +1037,39 @@ export function ConfigManagement() {
                   {/* Action Buttons */}
                   <div className="flex items-center justify-between mt-4">
                     <div className="flex gap-2">
-                      <button
-                        onClick={handleFormat}
-                        className="px-3 py-2 text-sm bg-muted hover:bg-muted/80 rounded-lg"
-                      >
+                      <Button variant="secondary" size="sm" onClick={handleFormat}>
                         Format JSON
-                      </button>
+                      </Button>
                       {selectedVersion && (
-                        <button
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={handleReset}
-                          className="px-3 py-2 text-sm bg-muted hover:bg-muted/80 rounded-lg flex items-center gap-1"
+                          leftIcon={<RotateCcw className="h-4 w-4" />}
                         >
-                          <RotateCcw className="h-4 w-4" />
-                          Reset to Current
-                        </button>
+                          Reset to current
+                        </Button>
                       )}
                     </div>
                     <div className="flex gap-2">
                       {hasChanges && (
-                        <button
-                          onClick={handleReset}
-                          className="px-4 py-2 text-sm border border-border rounded-lg hover:bg-muted"
-                        >
-                          Discard Changes
-                        </button>
+                        <Button variant="secondary" size="sm" onClick={handleReset}>
+                          Discard changes
+                        </Button>
                       )}
-                      <button
+                      <Button
                         onClick={handleSave}
                         disabled={!hasChanges || isSaving || isReadOnly || isLocalMode}
-                        className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
+                        leftIcon={
+                          isSaving ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Save className="h-4 w-4" />
+                          )
+                        }
                       >
-                        {isSaving ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Save className="h-4 w-4" />
-                        )}
-                        Save Draft
-                      </button>
+                        Save draft
+                      </Button>
                     </div>
                   </div>
                 </CardContent>
@@ -1061,7 +1084,6 @@ export function ConfigManagement() {
             )}
           </div>
         </div>
-      </div>
-    </div>
+  </div>
   );
 }

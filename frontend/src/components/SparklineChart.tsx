@@ -27,12 +27,11 @@ interface SparklineChartProps {
 export function SparklineChart({ data, width = 150, height = 40 }: SparklineChartProps) {
   if (!data || data.length === 0) {
     return (
-      <div 
-        className="flex items-center justify-center text-muted-foreground text-xs"
-        style={{ width, height }}
-      >
-        No data
-      </div>
+      <ResponsiveContainer width={width} height={height}>
+        <div className="flex h-full w-full items-center justify-center text-muted-foreground text-xs">
+          No data
+        </div>
+      </ResponsiveContainer>
     );
   }
 
@@ -49,17 +48,27 @@ export function SparklineChart({ data, width = 150, height = 40 }: SparklineChar
   // Determine color based on final profit
   const finalProfit = cumulative;
   const color = finalProfit >= 0 ? '#22c55e' : '#ef4444';
+  const gradientId = `gradient-${Math.random().toString(36).substr(2, 9)}`;
 
   return (
     <ResponsiveContainer width={width} height={height}>
       <LineChart data={chartData} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity={0.3} />
+            <stop offset="100%" stopColor={color} stopOpacity={0} />
+          </linearGradient>
+        </defs>
         <Line
           type="monotone"
           dataKey="profit"
           stroke={color}
           strokeWidth={2}
           dot={false}
-          isAnimationActive={false}
+          fill={`url(#${gradientId})`}
+          isAnimationActive={true}
+          animationDuration={800}
+          animationEasing="ease-in-out"
         />
       </LineChart>
     </ResponsiveContainer>

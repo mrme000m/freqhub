@@ -17,8 +17,13 @@
  */
 
 import { useState, FormEvent } from 'react';
-import { useAuth } from '../contexts/AuthContext.js';
 import { Eye, EyeOff } from 'lucide-react';
+
+import { useAuth } from '../contexts/useAuth.js';
+import { Alert } from '../components/ui/Alert.js';
+import { Button } from '../components/ui/Button.js';
+import { Input } from '../components/ui/Input.js';
+import { Spinner } from '../components/ui/Spinner.js';
 
 export function Login() {
   const [username, setUsername] = useState('');
@@ -45,149 +50,86 @@ export function Login() {
   };
 
   return (
-    <div style={{
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      minHeight: '100vh',
-      backgroundColor: 'hsl(var(--background))',
-    }}>
-      <div style={{
-        width: '100%',
-        maxWidth: '400px',
-        padding: '2rem',
-        backgroundColor: 'hsl(var(--card))',
-        border: '1px solid hsl(var(--border))',
-        borderRadius: '8px',
-        boxShadow: '0 4px 6px rgba(0, 0, 0, 0.15)',
-      }}>
-        <h1 style={{
-          color: 'hsl(var(--foreground))',
-          textAlign: 'center',
-          marginBottom: '2rem',
-          fontSize: '1.5rem',
-          fontWeight: 'normal',
-        }}>
-          Sign In
-        </h1>
-        
-        <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom: '1rem' }}>
-            <input
-              type="text"
-              placeholder="Username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-              autoFocus
-              style={{
-                width: '100%',
-                padding: '0.75rem',
-                backgroundColor: 'hsl(var(--background))',
-                border: '1px solid hsl(var(--border))',
-                borderRadius: '4px',
-                color: 'hsl(var(--foreground))',
-                fontSize: '1rem',
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
-          
-          <div style={{ marginBottom: '1.5rem', position: 'relative' }}>
-            <input
-              type={showPassword ? 'text' : 'password'}
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              style={{
-                width: '100%',
-                padding: '0.75rem',
-                paddingRight: '2.5rem',
-                backgroundColor: 'hsl(var(--background))',
-                border: '1px solid hsl(var(--border))',
-                borderRadius: '4px',
-                color: 'hsl(var(--foreground))',
-                fontSize: '1rem',
-                boxSizing: 'border-box',
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              style={{
-                position: 'absolute',
-                right: '0.5rem',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                padding: '0.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'hsl(var(--muted-foreground))',
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.color = 'hsl(var(--foreground))';
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.color = 'hsl(var(--muted-foreground))';
-              }}
-              title={showPassword ? 'Hide password' : 'Show password'}
-            >
-              {showPassword ? (
-                <EyeOff size={18} />
-              ) : (
-                <Eye size={18} />
-              )}
-            </button>
-          </div>
-          
-          {error && (
-            <div style={{
-              padding: '0.75rem',
-              marginBottom: '1rem',
-              backgroundColor: 'hsl(var(--destructive))',
-              border: '1px solid hsl(var(--border))',
-              borderRadius: '4px',
-              color: 'hsl(var(--destructive-foreground))',
-              fontSize: '0.875rem',
-            }}>
-              {error}
+    <div className="min-h-dvh bg-background text-foreground">
+      <div className="mx-auto flex min-h-dvh max-w-7xl items-center justify-center px-4">
+        <div className="w-full max-w-md rounded-lg border border-border bg-card p-8 shadow-lg animate-slide-up">
+          <div className="mb-8 text-center">
+            <div className="mb-2 inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
             </div>
-          )}
-          
-          <button
-            type="submit"
-            disabled={loading}
-            style={{
-              width: '100%',
-              padding: '0.75rem',
-              backgroundColor: loading ? 'hsl(var(--muted))' : 'hsl(var(--primary))',
-              color: 'hsl(var(--primary-foreground))',
-              border: 'none',
-              borderRadius: '4px',
-              fontSize: '1rem',
-              fontWeight: '500',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              transition: 'background-color 0.2s',
-            }}
-            onMouseOver={(e) => {
-              if (!loading) {
-                e.currentTarget.style.backgroundColor = 'hsl(var(--ring))';
-              }
-            }}
-            onMouseOut={(e) => {
-              if (!loading) {
-                e.currentTarget.style.backgroundColor = 'hsl(var(--primary))';
-              }
-            }}
-          >
-            {loading ? 'Signing in...' : 'Sign In'}
-          </button>
-        </form>
+            <h1 className="text-2xl font-bold tracking-tight">Welcome to FreqHub</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Sign in to manage your trading bots</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-foreground" htmlFor="username">
+                Username
+              </label>
+              <Input
+                id="username"
+                type="text"
+                placeholder="Enter your username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+                autoFocus
+                autoComplete="username"
+                className="h-11"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-foreground" htmlFor="password">
+                Password
+              </label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  className="h-11 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <Alert variant="destructive" className="animate-slide-in">
+                {error}
+              </Alert>
+            )}
+
+            <Button 
+              type="submit" 
+              disabled={loading} 
+              className="w-full h-11 text-base font-medium" 
+              leftIcon={loading ? <Spinner /> : undefined}
+            >
+              {loading ? 'Signing in…' : 'Sign in'}
+            </Button>
+          </form>
+
+          <div className="mt-6 rounded-lg bg-muted/30 p-4">
+            <p className="text-center text-xs text-muted-foreground">
+              💡 <span className="font-medium">Tip:</span> Use a password manager to keep your credentials safe
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

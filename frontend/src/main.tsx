@@ -53,8 +53,10 @@ import './index.css';
 
       if (typeof media.addEventListener === 'function') {
         media.addEventListener('change', onChange);
-      } else if (typeof (media as any).addListener === 'function') {
-        (media as any).addListener(onChange);
+      } else if (
+        typeof (media as unknown as { addListener?: (listener: () => void) => void }).addListener === 'function'
+      ) {
+        (media as unknown as { addListener: (listener: () => void) => void }).addListener(onChange);
       }
     }
   } catch {

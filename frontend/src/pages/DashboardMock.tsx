@@ -559,12 +559,19 @@ export function DashboardMock() {
                     />
                     <Bar 
                       dataKey="profit" 
-                      shape={(props: any) => {
-                        const { payload, x, y, width, height } = props;
+                      shape={(props: unknown) => {
+                        const { payload, x, y, width, height } =
+                          props as unknown as {
+                            payload: { profit: number };
+                            x: number;
+                            y: number;
+                            width: number;
+                            height: number;
+                          };
                         const isPositive = payload.profit >= 0;
                         const barHeight = Math.abs(height);
                         const barY = isPositive ? y : y - barHeight;
-                        
+
                         return (
                           <rect
                             x={x}

@@ -16,240 +16,78 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { config } from './config/env.js';
-import { AuthProvider, useAuth } from './contexts/AuthContext.js';
+import { AuthProvider } from './contexts/AuthContext.js';
+import { ToastProvider } from './contexts/ToastContext.js';
+import { ProtectedLayout } from './components/ProtectedLayout.js';
 import { PrivateRoute } from './components/PrivateRoute.js';
-import { Dashboard } from './pages/Dashboard.js';
-import { DashboardMock } from './pages/DashboardMock.js';
-import { BotManagement } from './pages/BotManagement.js';
-import { BotDetail } from './pages/BotDetail.js';
-import { BotComparison } from './pages/BotComparison.js';
-import { ConfigManagement } from './pages/ConfigManagement.js';
-import { Login } from './pages/Login.js';
-import { AuditLogs } from './pages/AuditLogs.js';
-import { Profile } from './pages/Profile.js';
-import { UserManagement } from './pages/UserManagement.js';
-import { useUIStore } from './stores/uiStore.js';
-import { Moon, Sun } from 'lucide-react';
-import packageJson from '../package.json';
+import { Spinner } from './components/ui/Spinner.js';
 
-const appVersion = packageJson.version;
-
-function Navigation() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const { theme, setTheme } = useUIStore();
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-    // Reload page to trigger lazy loading
-    window.location.reload();
-  };
-
-  return (
-    <nav
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 50,
-        background: 'hsl(var(--background))',
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
-        marginBottom: '20px',
-        borderBottom: '1px solid hsl(var(--border))',
-        padding: '10px 20px',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-      }}
-    >
-      <div>
-        <Link to="/dashboard" style={{ marginRight: '20px', color: 'hsl(var(--foreground))', textDecoration: 'none' }}>
-          Dashboard
-        </Link>
-        <Link to="/bots" style={{ marginRight: '20px', color: 'hsl(var(--foreground))', textDecoration: 'none' }}>
-          Bots
-        </Link>
-        <Link to="/compare" style={{ marginRight: '20px', color: 'hsl(var(--foreground))', textDecoration: 'none' }}>
-          Compare
-        </Link>
-        <Link to="/configs" style={{ marginRight: '20px', color: 'hsl(var(--foreground))', textDecoration: 'none' }}>
-          Configs
-        </Link>
-        {(user?.role === 'superadmin' || user?.role === 'auditor') && (
-          <Link to="/audit" style={{ marginRight: '20px', color: 'hsl(var(--foreground))', textDecoration: 'none' }}>
-            Audit Logs
-          </Link>
-        )}
-        {user?.role === 'superadmin' && (
-          <Link to="/users" style={{ marginRight: '20px', color: 'hsl(var(--foreground))', textDecoration: 'none' }}>
-            Users
-          </Link>
-        )}
-        <Link to="/mock" style={{ color: 'hsl(var(--foreground))', textDecoration: 'none' }}>
-          Mock
-        </Link>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-        <button
-          type="button"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          style={{
-            padding: '0.5rem 0.75rem',
-            backgroundColor: 'hsl(var(--secondary))',
-            color: 'hsl(var(--secondary-foreground))',
-            border: '1px solid hsl(var(--border))',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '0.875rem',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            transition: 'background-color 0.2s',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'hsl(var(--muted))';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'hsl(var(--secondary))';
-          }}
-          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        >
-          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-          {theme === 'dark' ? 'Light' : 'Dark'}
-        </button>
-        {user && (
-          <Link
-            to="/profile"
-            style={{
-              color: 'hsl(var(--muted-foreground))',
-              fontSize: '0.875rem',
-              textDecoration: 'none',
-              cursor: 'pointer',
-              padding: '0.25rem 0.5rem',
-              borderRadius: '4px',
-              transition: 'background-color 0.2s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'hsl(var(--muted))';
-              e.currentTarget.style.color = 'hsl(var(--foreground))';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent';
-              e.currentTarget.style.color = 'hsl(var(--muted-foreground))';
-            }}
-          >
-            {user.name || user.username} ({user.role})
-          </Link>
-        )}
-        <button
-          onClick={handleLogout}
-          style={{
-            padding: '0.5rem 1rem',
-            backgroundColor: 'hsl(var(--destructive))',
-            color: 'hsl(var(--destructive-foreground))',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '0.875rem',
-          }}
-        >
-          Logout
-        </button>
-      </div>
-    </nav>
-  );
-}
+const Dashboard = lazy(() => import('./pages/Dashboard.js').then((m) => ({ default: m.Dashboard })));
+const DashboardMock = lazy(() => import('./pages/DashboardMock.js').then((m) => ({ default: m.DashboardMock })));
+const BotManagement = lazy(() => import('./pages/BotManagement.js').then((m) => ({ default: m.BotManagement })));
+const BotDetail = lazy(() => import('./pages/BotDetail.js').then((m) => ({ default: m.BotDetail })));
+const BotComparison = lazy(() => import('./pages/BotComparison.js').then((m) => ({ default: m.BotComparison })));
+const ConfigManagement = lazy(() => import('./pages/ConfigManagement.js').then((m) => ({ default: m.ConfigManagement })));
+const Login = lazy(() => import('./pages/Login.js').then((m) => ({ default: m.Login })));
+const AuditLogs = lazy(() => import('./pages/AuditLogs.js').then((m) => ({ default: m.AuditLogs })));
+const Profile = lazy(() => import('./pages/Profile.js').then((m) => ({ default: m.Profile })));
+const UserManagement = lazy(() => import('./pages/UserManagement.js').then((m) => ({ default: m.UserManagement })));
 
 function AppRoutes() {
   return (
     <BrowserRouter basename={config.basePath}>
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <PrivateRoute>
-          <Navigation />
-        </PrivateRoute>
-        <div style={{ padding: '20px', flex: 1 }}>
-          <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route path="/" element={
+      <Suspense
+        fallback={
+          <div className="min-h-dvh bg-background text-foreground">
+            <div className="mx-auto flex min-h-dvh max-w-7xl items-center justify-center px-4">
+              <Spinner />
+            </div>
+          </div>
+        }
+      >
+        <Routes>
+        <Route path="/login" element={<Login />} />
+
+        <Route element={<ProtectedLayout />}>
+          <Route
+            path="/"
+            element={
               <PrivateRoute>
                 <Navigate to="/dashboard" replace />
               </PrivateRoute>
-            } />
-            <Route path="/dashboard" element={
-              <PrivateRoute>
-                <Dashboard />
-              </PrivateRoute>
-            } />
-            <Route path="/mock" element={
-              <PrivateRoute>
-                <DashboardMock />
-              </PrivateRoute>
-            } />
-            <Route path="/bots" element={
-              <PrivateRoute>
-                <BotManagement />
-              </PrivateRoute>
-            } />
-            <Route path="/bots/:id" element={
-              <PrivateRoute>
-                <BotDetail />
-              </PrivateRoute>
-            } />
-            <Route path="/compare" element={
-              <PrivateRoute>
-                <BotComparison />
-              </PrivateRoute>
-            } />
-            <Route path="/configs" element={
-              <PrivateRoute>
-                <ConfigManagement />
-              </PrivateRoute>
-            } />
-            <Route path="/audit" element={
+            }
+          />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/mock" element={<DashboardMock />} />
+          <Route path="/bots" element={<BotManagement />} />
+          <Route path="/bots/:id" element={<BotDetail />} />
+          <Route path="/compare" element={<BotComparison />} />
+          <Route path="/configs" element={<ConfigManagement />} />
+          <Route
+            path="/audit"
+            element={
               <PrivateRoute requiredRole="auditor">
                 <AuditLogs />
               </PrivateRoute>
-            } />
-            <Route path="/profile" element={
-              <PrivateRoute>
-                <Profile />
-              </PrivateRoute>
-            } />
-            <Route path="/users" element={
+            }
+          />
+          <Route path="/profile" element={<Profile />} />
+          <Route
+            path="/users"
+            element={
               <PrivateRoute requiredRole="superadmin">
                 <UserManagement />
               </PrivateRoute>
-            } />
-            <Route path="*" element={<div>404 - Not Found</div>} />
-          </Routes>
-        </div>
-        <footer
-          style={{
-            position: 'sticky',
-            bottom: 0,
-            width: '100%',
-            borderTop: '1px solid hsl(var(--border))',
-            background: 'hsl(var(--background))',
-            padding: '12px 20px',
-            textAlign: 'center',
-            color: 'hsl(var(--muted-foreground))',
-            fontSize: '0.875rem',
-          }}
-        >
-          <span>FreqHub v{appVersion}. All Rights Reserved. </span>
-          <a
-            href="https://github.com/hrodrig/freqhub"
-            target="_blank"
-            rel="noreferrer"
-            style={{ color: 'hsl(var(--foreground))', textDecoration: 'none' }}
-          >
-            GitHub
-          </a>
-        </footer>
-      </div>
+            }
+          />
+
+          <Route path="*" element={<div>404 - Not Found</div>} />
+        </Route>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
@@ -257,7 +95,9 @@ function AppRoutes() {
 function App() {
   return (
     <AuthProvider>
-      <AppRoutes />
+      <ToastProvider>
+        <AppRoutes />
+      </ToastProvider>
     </AuthProvider>
   );
 }

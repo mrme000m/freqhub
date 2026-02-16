@@ -21,13 +21,17 @@ import { Plus, X, Edit, Trash2, CheckCircle2, XCircle, Loader2, Eye, EyeOff, Upl
 import { Link, useLocation } from 'react-router-dom';
 import { useBotStore } from '../stores/botStore.js';
 import { botApi, proxyApi } from '../services/api/endpoints.js';
-import { useAuth } from '../contexts/AuthContext.js';
+import { useAuth } from '../contexts/useAuth.js';
+import { useToast } from '../contexts/useToast.js';
 import { config } from '../config/env.js';
 import type { BotImportResult, CreateBotRequest, UpdateBotRequest } from '../types/bot.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
+import { Button } from '../components/ui/Button.js';
+import { Input } from '../components/ui/Input.js';
 
 export function BotManagement() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const { bots, fetchBots, removeBot, updateBot: updateBotInStore } = useBotStore();
   const location = useLocation();
   const handledEditRef = useRef<string | null>(null);
@@ -209,11 +213,15 @@ export function BotManagement() {
         return confirm(`Unable to verify bot state. Do you want to ${actionLabel} anyway?`);
       }
       if (state !== 'STOPPED') {
-        alert(`The bot must be stopped before you can ${actionLabel}.`);
+        toast({
+          variant: 'destructive',
+          title: 'Action blocked',
+          message: `The bot must be stopped before you can ${actionLabel}.`,
+        });
         return false;
       }
       return true;
-    } catch (err) {
+    } catch {
       return confirm(`Unable to verify bot state. Do you want to ${actionLabel} anyway?`);
     } finally {
       setStatusChecking((prev) => ({ ...prev, [botId]: false }));
@@ -292,7 +300,11 @@ export function BotManagement() {
         await botApi.delete(id);
         removeBot(id);
       } catch (err) {
-        alert(err instanceof Error ? err.message : 'Failed to delete bot');
+        toast({
+          variant: 'destructive',
+          title: 'Delete failed',
+          message: err instanceof Error ? err.message : 'Failed to delete bot',
+        });
       }
     }
   };
@@ -345,7 +357,11 @@ export function BotManagement() {
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to export bots');
+      toast({
+        variant: 'destructive',
+        title: 'Export failed',
+        message: err instanceof Error ? err.message : 'Failed to export bots',
+      });
     } finally {
       setExportLoading(false);
     }
@@ -354,9 +370,14 @@ export function BotManagement() {
   return (
     <div className="min-h-screen bg-background dark">
       <div className="container mx-auto px-6 py-8">
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between animate-slide-in">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">Bot Management</h1>
+            <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
+              <svg className="h-8 w-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+              </svg>
+              Bot Management
+            </h1>
             <p className="text-muted-foreground mt-2">Manage your Freqtrade bot connections</p>
           </div>
           <div className="flex items-center gap-3">
@@ -366,6 +387,7 @@ export function BotManagement() {
               accept=".xlsx"
               className="hidden"
               onChange={handleImportChange}
+              aria-label="Import bots XLSX file"
             />
             <a
               href={templateDownloadUrl}
@@ -375,66 +397,50 @@ export function BotManagement() {
               <Download className="h-4 w-4" />
               example file
             </a>
-            <button
+            <Button
+              variant="secondary"
               onClick={handleExport}
               disabled={exportLoading}
-              className="flex items-center gap-2 px-4 py-2 border border-border text-foreground rounded-lg hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              leftIcon={
+                exportLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />
+              }
+              aria-label="Export bots to XLSX"
             >
-              {exportLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Exporting
-                </>
-              ) : (
-                <>
-                  <Download className="h-4 w-4" />
-                  Export XLSX
-                </>
-              )}
-            </button>
-            <button
+              {exportLoading ? 'Exporting' : 'Export XLSX'}
+            </Button>
+            <Button
+              variant="secondary"
               onClick={handleImportClick}
               disabled={user?.role === 'auditor' || importLoading}
-              className="flex items-center gap-2 px-4 py-2 border border-border text-foreground rounded-lg hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              leftIcon={
+                importLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />
+              }
               title={user?.role === 'auditor' ? 'Read-only: auditors cannot import bots.' : undefined}
+              aria-label="Import bots from XLSX"
             >
-              {importLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Importing
-                </>
-              ) : (
-                <>
-                  <Upload className="h-4 w-4" />
-                  Import XLSX
-                </>
-              )}
-            </button>
-            <button
+              {importLoading ? 'Importing' : 'Import XLSX'}
+            </Button>
+            <Button
               onClick={() => setShowForm(!showForm)}
               disabled={user?.role === 'auditor'}
-              className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              leftIcon={showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
               title={user?.role === 'auditor' ? 'Read-only: auditors cannot add bots.' : undefined}
+              aria-label={showForm ? 'Cancel bot form' : 'Add bot'}
             >
-              {showForm ? (
-                <>
-                  <X className="h-4 w-4" />
-                  Cancel
-                </>
-              ) : (
-                <>
-                  <Plus className="h-4 w-4" />
-                  Add Bot
-                </>
-              )}
-            </button>
+              {showForm ? 'Cancel' : 'Add Bot'}
+            </Button>
           </div>
         </div>
 
         {(importResult || importError) && (
-          <Card className="mb-6">
+          <Card className="mb-6 border-l-4 border-l-blue-500 animate-slide-in">
             <CardHeader>
-              <CardTitle>Import results</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <svg className="h-5 w-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Import Results
+              </CardTitle>
               <CardDescription>Upload summary for the latest XLSX file</CardDescription>
             </CardHeader>
             <CardContent>
@@ -464,9 +470,14 @@ export function BotManagement() {
         )}
 
         {showForm && user?.role !== 'auditor' && (
-          <Card className="mb-8">
+          <Card className="mb-8 border-l-4 border-l-primary animate-slide-in">
             <CardHeader>
-              <CardTitle>{editingBot ? 'Edit Bot' : 'Add New Bot'}</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <svg className="h-5 w-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={editingBot ? "M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" : "M12 4v16m8-8H4"} />
+                </svg>
+                {editingBot ? 'Edit Bot' : 'Add New Bot'}
+              </CardTitle>
               <CardDescription>
                 {editingBot ? 'Update bot configuration' : 'Configure a new Freqtrade bot connection'}
               </CardDescription>
@@ -477,108 +488,86 @@ export function BotManagement() {
                   <label className="block text-sm font-medium text-foreground mb-2">
                     Name
                   </label>
-                  <input
+                  <Input
                     type="text"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="e.g., EMAC-RSI-EMA200"
                     required
+                    aria-label="Bot name"
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">
                     API URL
                   </label>
-                  <input
+                  <Input
                     type="url"
                     value={formData.apiUrl}
                     onChange={(e) => setFormData({ ...formData, apiUrl: e.target.value })}
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="http://localhost:8080"
                     required
+                    aria-label="API URL"
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">
                     WebSocket URL
                   </label>
-                  <input
+                  <Input
                     type="url"
                     value={formData.wsUrl || ''}
                     onChange={(e) => setFormData({ ...formData, wsUrl: e.target.value })}
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="ws://localhost:8080"
+                    aria-label="WebSocket URL"
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">
                     Agent URL
                   </label>
-                  <input
+                  <Input
                     type="url"
                     value={formData.agentUrl}
                     onChange={(e) => setFormData({ ...formData, agentUrl: e.target.value })}
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="http://localhost:3010"
+                    aria-label="Agent URL"
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">
                     Username
                   </label>
-                  <input
+                  <Input
                     type="text"
                     value={formData.username}
                     onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="freqtrader"
                     required
+                    aria-label="Username"
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">
                     Password
                   </label>
-                  <div style={{ position: 'relative' }}>
-                    <input
+                  <div className="relative">
+                    <Input
                       type={showPassword ? 'text' : 'password'}
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      className="w-full px-3 py-2 pr-10 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder={editingBot ? 'Leave empty to keep current password' : 'Enter password'}
                       required={!editingBot}
+                      className="pr-10"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      style={{
-                        position: 'absolute',
-                        right: '0.5rem',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        padding: '0.25rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: '#a0a0a0',
-                      }}
-                      onMouseOver={(e) => {
-                        e.currentTarget.style.color = '#e0e0e0';
-                      }}
-                      onMouseOut={(e) => {
-                        e.currentTarget.style.color = '#a0a0a0';
-                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       title={showPassword ? 'Hide password' : 'Show password'}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
-                      {showPassword ? (
-                        <EyeOff size={18} />
-                      ) : (
-                        <Eye size={18} />
-                      )}
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
                 </div>
@@ -598,7 +587,7 @@ export function BotManagement() {
                   <label className="block text-sm font-medium text-foreground mb-2">
                     ConfigMap Name (optional)
                   </label>
-                  <input
+                  <Input
                     type="text"
                     value={formData.configMapName || ''}
                     onChange={(e) => {
@@ -609,8 +598,8 @@ export function BotManagement() {
                         configPath: value ? '' : formData.configPath,
                       });
                     }}
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="e.g., freqtrade-bot-1-config"
+                    aria-label="ConfigMap name"
                   />
                   <p className="text-xs text-muted-foreground mt-2">
                     Kubernetes reference only. For runmode changes, set a writable Config Path (PVC).
@@ -620,7 +609,7 @@ export function BotManagement() {
                   <label className="block text-sm font-medium text-foreground mb-2">
                     Config Path (optional)
                   </label>
-                  <input
+                  <Input
                     type="text"
                     value={formData.configPath || ''}
                     onChange={(e) => {
@@ -631,8 +620,9 @@ export function BotManagement() {
                         configMapName: value ? '' : formData.configMapName,
                       });
                     }}
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-mono text-sm"
+                    className="font-mono text-sm"
                     placeholder="/freqtrade/user_data/config.json"
+                    aria-label="Config path"
                   />
                   <p className="text-xs text-muted-foreground mt-2">
                     Required to enable dry-run/live changes (Docker and K8s via writable volume). Example: bot-1/config.json when RUNMODE_CONFIG_BASE_DIR is set.
@@ -659,7 +649,10 @@ export function BotManagement() {
                     onClick={() => setFormData({ ...formData, isEnabled: !formData.isEnabled })}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                       formData.isEnabled ? 'bg-green-500' : 'bg-gray-500'
-                    }`}
+                    } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                    role="switch"
+                    aria-checked={formData.isEnabled}
+                    aria-label="Toggle bot enabled"
                   >
                     <span
                       className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
@@ -675,30 +668,17 @@ export function BotManagement() {
                 )}
                 <div className="flex gap-2 justify-end">
                   {editingBot && (
-                    <button
-                      type="button"
-                      onClick={handleCancel}
-                      className="px-4 py-2 border border-border rounded-lg hover:bg-muted transition-colors"
-                    >
+                    <Button type="button" variant="secondary" onClick={handleCancel}>
                       Cancel
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-5 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-semibold shadow-lg shadow-primary/30 hover:shadow-primary/50 ring-1 ring-primary/40 flex items-center gap-2"
+                    leftIcon={isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : editingBot ? null : <Plus className="h-4 w-4" />}
                   >
-                    {isSubmitting ? (
-                      'Saving...'
-                    ) : editingBot ? (
-                      'Update Bot'
-                    ) : (
-                      <>
-                        <Plus className="h-4 w-4" />
-                        Create Bot
-                      </>
-                    )}
-                  </button>
+                    {isSubmitting ? 'Saving…' : editingBot ? 'Update Bot' : 'Create Bot'}
+                  </Button>
                 </div>
               </form>
             </CardContent>
@@ -716,10 +696,11 @@ export function BotManagement() {
               <div className="space-y-4">
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                   <div className="flex flex-1 items-center gap-3">
-                    <input
+                    <Input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
+                      aria-label="Search bots"
                       placeholder="Search by name, URL, username, notes, config..."
                       className="w-full md:w-96 px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     />
@@ -735,7 +716,8 @@ export function BotManagement() {
                         const value = e.target.value;
                         setPageSize(value === 'all' ? 'all' : Number(value));
                       }}
-                      className="px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label="Rows per page"
                     >
                       <option value={10}>10</option>
                       <option value={50}>50</option>
@@ -888,36 +870,42 @@ export function BotManagement() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center justify-end gap-1 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity">
-                              <button
+                              <Button
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => void handleEdit(bot)}
                                 disabled={user?.role === 'auditor' || statusChecking[bot.id]}
-                                className="p-2 text-primary hover:bg-primary/20 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                aria-label="Edit bot"
                                 title={
                                   statusChecking[bot.id]
                                     ? 'Checking bot state...'
                                     : user?.role === 'auditor'
-                                    ? 'Read-only: auditors cannot edit bots.'
-                                    : 'Edit Bot'
+                                      ? 'Read-only: auditors cannot edit bots.'
+                                      : 'Edit Bot'
                                 }
-                              >
-                                {statusChecking[bot.id] ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Edit className="h-4 w-4" />
-                                )}
-                              </button>
-                              <button
+                                leftIcon={
+                                  statusChecking[bot.id] ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <Edit className="h-4 w-4" />
+                                  )
+                                }
+                              />
+                              <Button
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => void handleDelete(bot.id)}
                                 disabled={statusChecking[bot.id]}
-                                className="p-2 text-red-500 hover:bg-red-500/20 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                aria-label="Delete bot"
                                 title={statusChecking[bot.id] ? 'Checking bot state...' : 'Delete Bot'}
-                              >
-                                {statusChecking[bot.id] ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Trash2 className="h-4 w-4" />
-                                )}
-                              </button>
+                                leftIcon={
+                                  statusChecking[bot.id] ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="h-4 w-4" />
+                                  )
+                                }
+                              />
                             </div>
                           </td>
                         </tr>
@@ -933,25 +921,25 @@ export function BotManagement() {
                       : `Showing ${Math.min(startIndex + 1, totalRows)}-${Math.min(endIndex, totalRows)} of ${totalRows}`}
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => setPageIndex((prev) => Math.max(0, prev - 1))}
                       disabled={pageSize === 'all' || currentPage === 0}
-                      className="px-3 py-1 border border-border rounded hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Prev
-                    </button>
+                    </Button>
                     <span>
                       Page {currentPage + 1} of {totalPages}
                     </span>
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => setPageIndex((prev) => Math.min(totalPages - 1, prev + 1))}
                       disabled={pageSize === 'all' || currentPage >= totalPages - 1}
-                      className="px-3 py-1 border border-border rounded hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Next
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>

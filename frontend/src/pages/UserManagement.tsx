@@ -17,10 +17,17 @@
  */
 
 import { useState, useEffect } from 'react';
-import { Plus, X, Edit, Trash2, Eye, EyeOff, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
+import { Plus, X, Edit, Trash2, Eye, EyeOff, CheckCircle2, XCircle, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { apiClient } from '../services/api/client.js';
-import { useAuth } from '../contexts/AuthContext.js';
+import { useAuth } from '../contexts/useAuth.js';
 import { appLogger } from '../utils/logger.js';
+import { PageHeader } from '../components/ui/PageHeader.js';
+import { Alert } from '../components/ui/Alert.js';
+import { Button } from '../components/ui/Button.js';
+import { Input } from '../components/ui/Input.js';
+import { Spinner } from '../components/ui/Spinner.js';
+import { EmptyState } from '../components/ui/EmptyState.js';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.js';
 
 interface User {
   id: string;
@@ -63,7 +70,7 @@ export function UserManagement() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
-  const [userBots, setUserBots] = useState<Record<string, any[]>>({});
+  const [userBots, setUserBots] = useState<Record<string, Array<{ id: string; name: string }>>>({});
 
   useEffect(() => {
     fetchUsers();
@@ -207,196 +214,118 @@ export function UserManagement() {
     }
   };
 
-  const getRoleBadgeColor = (role: string) => {
-    switch (role) {
-      case 'superadmin':
-        return { bg: '#4d1a1a', border: '#7a2d2d', text: '#ee9090' };
-      case 'auditor':
-        return { bg: '#1a3d4d', border: '#2d5d7a', text: '#90c0ee' };
-      case 'user':
-        return { bg: '#1a4d1a', border: '#2d7a2d', text: '#90ee90' };
-      default:
-        return { bg: '#3a3a3a', border: '#4a4a4a', text: '#e0e0e0' };
-    }
-  };
-
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <h1 style={{ color: '#e0e0e0' }}>User Management</h1>
-        <button
-          onClick={() => {
-            handleCancel();
-            setShowForm(true);
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.5rem 1rem',
-            backgroundColor: '#2563eb',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '0.875rem',
-          }}
-        >
-          <Plus size={16} />
-          Add User
-        </button>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="User Management"
+        description="Create users, manage roles, and view assigned bots."
+        actions={
+          <Button
+            onClick={() => {
+              handleCancel();
+              setShowForm(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            Add User
+          </Button>
+        }
+      />
 
       {error && (
-        <div
-          style={{
-            padding: '1rem',
-            marginBottom: '1rem',
-            backgroundColor: '#4d1a1a',
-            border: '1px solid #7a2d2d',
-            borderRadius: '4px',
-            color: '#ee9090',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-          }}
-        >
-          <XCircle size={20} />
-          <span>{error}</span>
-        </div>
+        <Alert variant="destructive" title="Something went wrong">
+          {error}
+        </Alert>
       )}
 
       {showForm && (
-        <div
-          style={{
-            padding: '1.5rem',
-            marginBottom: '1.5rem',
-            backgroundColor: '#2a2a2a',
-            border: '1px solid #3a3a3a',
-            borderRadius: '8px',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <h2 style={{ color: '#e0e0e0' }}>{editingUser ? 'Edit User' : 'Create User'}</h2>
-            <button
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle className="text-lg">{editingUser ? 'Edit User' : 'Create User'}</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                {editingUser ? 'Update user details and permissions.' : 'Create a new user account.'}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={handleCancel}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#a0a0a0',
-                cursor: 'pointer',
-                padding: '0.25rem',
-              }}
-            >
-              <X size={20} />
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              aria-label="Close form"
+              title="Close"
+              leftIcon={<X size={20} />}
+            />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem', color: '#e0e0e0', fontSize: '0.875rem' }}>
-                  Username *
+                <label className="block text-sm font-medium">
+                  Username <span className="text-destructive">*</span>
                 </label>
-                <input
+                <Input
                   type="text"
                   value={formData.username}
                   onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                   required
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem',
-                    backgroundColor: '#1a1a1a',
-                    border: '1px solid #3a3a3a',
-                    borderRadius: '4px',
-                    color: '#e0e0e0',
-                  }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem', color: '#e0e0e0', fontSize: '0.875rem' }}>
-                  Display Name (optional)
-                </label>
-                <input
+                <label className="block text-sm font-medium">Display name (optional)</label>
+                <Input
                   type="text"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="User's display name"
                   maxLength={100}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem',
-                    backgroundColor: '#1a1a1a',
-                    border: '1px solid #3a3a3a',
-                    borderRadius: '4px',
-                    color: '#e0e0e0',
-                  }}
+                  aria-label="Display name"
                 />
               </div>
-            </div>
+              </div>
 
-            <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: '#e0e0e0', fontSize: '0.875rem' }}>
-                Email *
-              </label>
-              <input
+              <div>
+                <label className="block text-sm font-medium">
+                  Email <span className="text-destructive">*</span>
+                </label>
+              <Input
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 required
-                style={{
-                  width: '100%',
-                  padding: '0.5rem',
-                  backgroundColor: '#1a1a1a',
-                  border: '1px solid #3a3a3a',
-                  borderRadius: '4px',
-                  color: '#e0e0e0',
-                }}
               />
-            </div>
+              </div>
 
-            <div style={{ marginBottom: '1rem', position: 'relative' }}>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: '#e0e0e0', fontSize: '0.875rem' }}>
-                Password {editingUser ? '(leave empty to keep current)' : '*'}
-              </label>
-              <input
+              <div className="relative">
+                <label className="block text-sm font-medium">
+                  Password{' '}
+                  {!editingUser ? <span className="text-destructive">*</span> : null}
+                  {editingUser ? <span className="text-muted-foreground"> (leave empty to keep current)</span> : null}
+                </label>
+              <Input
                 type={showPassword ? 'text' : 'password'}
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 required={!editingUser}
                 minLength={8}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem',
-                  paddingRight: '2.5rem',
-                  backgroundColor: '#1a1a1a',
-                  border: '1px solid #3a3a3a',
-                  borderRadius: '4px',
-                  color: '#e0e0e0',
-                }}
+                className="pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '0.5rem',
-                  top: '2rem',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: '#a0a0a0',
-                }}
+                className="absolute right-2 top-9 rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                title={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
-            </div>
+              </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem', color: '#e0e0e0', fontSize: '0.875rem' }}>
-                  Role *
+                <label className="block text-sm font-medium">
+                  Role <span className="text-destructive">*</span>
                 </label>
                 <select
                   value={formData.role}
@@ -404,14 +333,8 @@ export function UserManagement() {
                     setFormData({ ...formData, role: e.target.value as 'superadmin' | 'auditor' | 'user' })
                   }
                   required
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem',
-                    backgroundColor: '#1a1a1a',
-                    border: '1px solid #3a3a3a',
-                    borderRadius: '4px',
-                    color: '#e0e0e0',
-                  }}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Role"
                 >
                   <option value="user">User</option>
                   <option value="auditor">Auditor</option>
@@ -420,11 +343,9 @@ export function UserManagement() {
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem', color: '#e0e0e0', fontSize: '0.875rem' }}>
-                  Status
-                </label>
-                <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginTop: '0.5rem' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#e0e0e0', cursor: 'pointer' }}>
+                <label className="block text-sm font-medium">Status</label>
+                <div className="mt-2 flex flex-wrap gap-4">
+                  <label className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
                       checked={formData.isActive}
@@ -432,7 +353,7 @@ export function UserManagement() {
                     />
                     Active
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#e0e0e0', cursor: 'pointer' }}>
+                  <label className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
                       checked={formData.mustChangePassword}
@@ -444,179 +365,142 @@ export function UserManagement() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem' }}>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                style={{
-                  padding: '0.5rem 1.5rem',
-                  backgroundColor: isSubmitting ? '#555' : '#2563eb',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '4px',
-                  cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                }}
-              >
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? (
                   <>
-                    <Loader2 size={16} style={{ display: 'inline-block', marginRight: '0.5rem', animation: 'spin 1s linear infinite' }} />
-                    Saving...
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving…
                   </>
+                ) : editingUser ? (
+                  'Update User'
                 ) : (
-                  editingUser ? 'Update User' : 'Create User'
+                  'Create User'
                 )}
-              </button>
-              <button
-                type="button"
-                onClick={handleCancel}
-                style={{
-                  padding: '0.5rem 1.5rem',
-                  backgroundColor: '#3a3a3a',
-                  color: '#e0e0e0',
-                  border: '1px solid #4a4a4a',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        </div>
+              </Button>
+                <Button type="button" variant="secondary" onClick={handleCancel}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       )}
 
       {isLoading ? (
-        <div style={{ textAlign: 'center', padding: '2rem', color: '#a0a0a0' }}>
-          <Loader2 size={32} style={{ display: 'inline-block', animation: 'spin 1s linear infinite' }} />
-          <div style={{ marginTop: '1rem' }}>Loading users...</div>
+        <div className="flex items-center justify-center py-10">
+          <Spinner />
         </div>
       ) : users.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '2rem', color: '#a0a0a0' }}>
-          No users found. Create your first user to get started.
-        </div>
+        <EmptyState title="No users yet" description="Create your first user to get started." />
       ) : (
-        <div style={{ display: 'grid', gap: '1rem' }}>
+        <div className="grid gap-4">
           {users.map((user) => {
-            const roleColors = getRoleBadgeColor(user.role);
             const isCurrentUser = currentUser?.id === user.id;
+            const roleBadgeClass =
+              user.role === 'superadmin'
+                ? 'border-red-500/30 bg-red-500/10 text-red-400'
+                : user.role === 'auditor'
+                  ? 'border-sky-500/30 bg-sky-500/10 text-sky-300'
+                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
 
             return (
-              <div
-                key={user.id}
-                style={{
-                  padding: '1rem',
-                  backgroundColor: '#2a2a2a',
-                  border: '1px solid #3a3a3a',
-                  borderRadius: '8px',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.5rem' }}>
-                      <div>
-                        <h3 style={{ color: '#e0e0e0', margin: 0 }}>{user.name || user.username}</h3>
-                        {user.name && (
-                          <div style={{ color: '#a0a0a0', fontSize: '0.75rem', marginTop: '0.25rem' }}>
-                            @{user.username}
-                          </div>
-                        )}
-                      </div>
-                      <span
-                        style={{
-                          padding: '0.25rem 0.5rem',
-                          backgroundColor: roleColors.bg,
-                          border: `1px solid ${roleColors.border}`,
-                          borderRadius: '4px',
-                          color: roleColors.text,
-                          fontSize: '0.75rem',
-                          fontWeight: '500',
-                        }}
-                      >
+              <Card key={user.id}>
+                <CardContent className="pt-6">
+                  <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-base font-semibold text-foreground">
+                            {user.name || user.username}
+                          </h3>
+                          {user.name ? (
+                            <div className="mt-0.5 text-xs text-muted-foreground">@{user.username}</div>
+                          ) : null}
+                        </div>
+                      <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${roleBadgeClass}`}>
                         {user.role}
                       </span>
-                      {user.isActive ? (
-                        <CheckCircle2 size={16} color="#90ee90" />
-                      ) : (
-                        <XCircle size={16} color="#ee9090" />
-                      )}
-                      {user.mustChangePassword && (
-                        <span style={{ fontSize: '0.75rem', color: '#ffa500' }}>⚠ Must change password</span>
-                      )}
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        {user.isActive ? (
+                          <>
+                            <CheckCircle2 className="h-4 w-4 text-emerald-400" /> Active
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="h-4 w-4 text-red-400" /> Inactive
+                          </>
+                        )}
+                      </span>
+                      {user.mustChangePassword ? (
+                        <span className="text-xs text-amber-300">⚠ Must change password</span>
+                      ) : null}
                     </div>
-                    <div style={{ color: '#a0a0a0', fontSize: '0.875rem' }}>
-                      <div>Email: {user.email}</div>
-                      {user.lastLogin && (
-                        <div>Last login: {new Date(user.lastLogin).toLocaleString()}</div>
-                      )}
-                      <div>Created: {new Date(user.createdAt).toLocaleString()}</div>
+                    <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+                      <div>
+                        <span className="font-medium text-foreground/80">Email:</span> {user.email}
+                      </div>
+                      {user.lastLogin ? (
+                        <div>
+                          <span className="font-medium text-foreground/80">Last login:</span>{' '}
+                          {new Date(user.lastLogin).toLocaleString()}
+                        </div>
+                      ) : null}
+                      <div>
+                        <span className="font-medium text-foreground/80">Created:</span>{' '}
+                        {new Date(user.createdAt).toLocaleString()}
+                      </div>
                     </div>
-                    {expandedUser === user.id && userBots[user.id] && (
-                      <div style={{ marginTop: '1rem', padding: '1rem', backgroundColor: '#1a1a1a', borderRadius: '4px' }}>
-                        <div style={{ color: '#e0e0e0', marginBottom: '0.5rem', fontWeight: '500' }}>
-                          Assigned Bots ({userBots[user.id].length})
+                    {expandedUser === user.id && userBots[user.id] ? (
+                      <div className="mt-4 rounded-md border border-border bg-muted/20 p-4">
+                        <div className="mb-2 text-sm font-medium text-foreground">
+                          Assigned bots ({userBots[user.id].length})
                         </div>
                         {userBots[user.id].length === 0 ? (
-                          <div style={{ color: '#a0a0a0', fontSize: '0.875rem' }}>No bots assigned</div>
+                          <div className="text-sm text-muted-foreground">No bots assigned</div>
                         ) : (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                            {userBots[user.id].map((bot: any) => (
-                              <div key={bot.id} style={{ color: '#e0e0e0', fontSize: '0.875rem' }}>
-                                • {bot.name} ({bot.id.substring(0, 8)}...)
-                              </div>
+                          <ul className="space-y-1 text-sm text-foreground">
+                            {userBots[user.id].map((bot) => (
+                              <li key={bot.id} className="truncate">
+                                • {bot.name}{' '}
+                                <span className="text-xs text-muted-foreground">({bot.id.substring(0, 8)}…)</span>
+                              </li>
                             ))}
-                          </div>
+                          </ul>
                         )}
                       </div>
-                    )}
+                    ) : null}
                   </div>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <button
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => toggleUserExpansion(user.id)}
-                      style={{
-                        padding: '0.5rem',
-                        backgroundColor: '#3a3a3a',
-                        color: '#e0e0e0',
-                        border: '1px solid #4a4a4a',
-                        borderRadius: '4px',
-                        cursor: 'pointer',
-                      }}
-                      title="View assigned bots"
-                    >
-                      <Eye size={16} />
-                    </button>
-                    <button
+                      aria-label={expandedUser === user.id ? 'Hide assigned bots' : 'View assigned bots'}
+                      title={expandedUser === user.id ? 'Hide assigned bots' : 'View assigned bots'}
+                      leftIcon={expandedUser === user.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => handleEdit(user)}
-                      style={{
-                        padding: '0.5rem',
-                        backgroundColor: '#3a3a3a',
-                        color: '#e0e0e0',
-                        border: '1px solid #4a4a4a',
-                        borderRadius: '4px',
-                        cursor: 'pointer',
-                      }}
+                      aria-label="Edit user"
                       title="Edit user"
-                    >
-                      <Edit size={16} />
-                    </button>
-                    <button
+                      leftIcon={<Edit size={16} />}
+                    />
+                    <Button
+                      variant="destructive"
+                      size="sm"
                       onClick={() => handleDelete(user.id)}
                       disabled={isCurrentUser}
-                      style={{
-                        padding: '0.5rem',
-                        backgroundColor: isCurrentUser ? '#2a2a2a' : '#4d1a1a',
-                        color: isCurrentUser ? '#555' : '#ee9090',
-                        border: `1px solid ${isCurrentUser ? '#3a3a3a' : '#7a2d2d'}`,
-                        borderRadius: '4px',
-                        cursor: isCurrentUser ? 'not-allowed' : 'pointer',
-                        opacity: isCurrentUser ? 0.5 : 1,
-                      }}
+                      aria-label={isCurrentUser ? 'Cannot delete your own account' : 'Delete user'}
                       title={isCurrentUser ? 'Cannot delete your own account' : 'Delete user'}
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                      leftIcon={<Trash2 size={16} />}
+                    />
                   </div>
                 </div>
-              </div>
+              </CardContent>
+            </Card>
             );
           })}
         </div>
